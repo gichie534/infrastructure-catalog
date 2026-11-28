@@ -10,7 +10,8 @@
 # module cannot strip grants that Google adds to the topic by itself when you wire it up in the console.
 #
 # Subscriptions are here, not in a separate module, because a topic with no subscription drops every
-# message on the floor. Pull only, for now.
+# message on the floor. Pull subscriptions for consumers that poll; push subscriptions for HTTPS receivers
+# (e.g. a private Cloud Run service invoked with an OIDC token).
 
 resource "google_pubsub_topic" "this" {
   project = var.project_id
@@ -44,6 +45,45 @@ resource "google_pubsub_subscription" "pull" {
 
   # A subscription with no activity for 31 days is deleted by default — which is exactly what an alert
   # feed nobody has needed yet looks like. Never expire unless the consumer says otherwise.
+  expiration_policy {
+    ttl = each.value.expiration_ttl
+  }
+}
+
+# Push subscriptions deliver each message as an authenticated HTTPS POST. The OIDC token lets the receiver
+# (typically a private Cloud Run service) require IAM instead of being publicly reachable.
+resource "google_pubsub_subscription" "push" {
+  for_each = var.push_subscriptions
+
+  project = var.project_id
+  name    = each.key
+  topic   = google_pubsub_topic.this.id
+  labels  = var.labels
+
+  ack_deadline_seconds       = each.value.ack_deadline_seconds
+  message_retention_duration = each.value.message_retention_duration
+
+  push_config {
+    push_endpoint = each.value.push_endpoint
+
+    oidc_token {
+      service_account_email = each.value.oidc_service_account_email
+      audience              = coalesce(each.value.audience, each.value.push_endpoint)
+    }
+
+    dynamic "no_wrapper" {
+      for_each = each.value.no_wrapper ? [1] : []
+      content {
+        write_metadata = true
+      }
+    }
+  }
+
+  retry_policy {
+    minimum_backoff = each.value.retry_minimum_backoff
+    maximum_backoff = each.value.retry_maximum_backoff
+  }
+
   expiration_policy {
     ttl = each.value.expiration_ttl
   }

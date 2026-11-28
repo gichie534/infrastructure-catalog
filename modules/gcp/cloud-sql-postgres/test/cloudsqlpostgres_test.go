@@ -2,6 +2,7 @@ package test
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gruntwork-io/terratest/modules/terraform"
@@ -51,6 +52,10 @@ func TestCloudSQLPostgresBasic(t *testing.T) {
 	require.True(t, ok, "workload GSA should be registered as an IAM database user")
 	assert.NotEmpty(t, username)
 
+	// The Data API lets SQL run over Google's API (the Cloud SQL remote MCP server uses it).
+	assert.Equal(t, "ALLOW_DATA_API", terraform.Output(t, terraformOptions, "data_api_access"))
+	assert.True(t, strings.HasSuffix(terraform.Output(t, terraformOptions, "service_account_email_address"), ".iam.gserviceaccount.com"))
+
 	// The availability / replica inputs are opt-in: a consumer that sets none of them must still get
 	// the cheap single-zone shape. This guards the defaults, which is the part of the HA contract that
 	// can regress silently — turning them on in a test would provision a synchronous standby and a
@@ -59,6 +64,38 @@ func TestCloudSQLPostgresBasic(t *testing.T) {
 		"availability_type must default to ZONAL so existing consumers are unaffected")
 	assert.Empty(t, terraform.OutputMap(t, terraformOptions, "replica_instance_names"),
 		"no read replicas should exist unless read_replicas is set")
+}
+
+// TestCloudSQLPostgresPSC applies examples/psc (a Private Service Connect instance with no VPC and the Data
+// API on), asserts it published a service attachment and got no VPC address, and always destroys via defer.
+//
+// Requires GOOGLE_PROJECT (or GCP_PROJECT) to point at a sandbox project with
+// application-default credentials available.
+func TestCloudSQLPostgresPSC(t *testing.T) {
+	t.Parallel()
+
+	projectID := os.Getenv("GOOGLE_PROJECT")
+	if projectID == "" {
+		projectID = os.Getenv("GCP_PROJECT")
+	}
+	require.NotEmpty(t, projectID, "set GOOGLE_PROJECT (or GCP_PROJECT) to a sandbox project to run this test")
+
+	terraformOptions := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
+		TerraformDir: "../examples/psc",
+		Vars: map[string]interface{}{
+			"project_id": projectID,
+		},
+	})
+
+	defer terraform.Destroy(t, terraformOptions)
+	terraform.InitAndApply(t, terraformOptions)
+
+	assert.Contains(t, terraform.Output(t, terraformOptions, "instance_connection_name"), projectID)
+	assert.Contains(t, terraform.Output(t, terraformOptions, "psc_service_attachment_link"), "/serviceAttachments/")
+	assert.NotEmpty(t, terraform.Output(t, terraformOptions, "dns_name"))
+	assert.Empty(t, terraform.Output(t, terraformOptions, "private_ip_address"),
+		"a PSC-only instance has no address on a consumer VPC")
+	assert.Equal(t, "ALLOW_DATA_API", terraform.Output(t, terraformOptions, "data_api_access"))
 }
 
 // TestCloudSQLPostgresHAValidation asserts the input validation on the durability inputs. It runs

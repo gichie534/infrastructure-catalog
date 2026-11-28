@@ -48,4 +48,5 @@ func TestPubSubTopicBasic(t *testing.T) {
 
 	subs := terraform.OutputMap(t, terraformOptions, "subscription_ids")
 	assert.Equal(t, "projects/"+projectID+"/subscriptions/"+name+"-pull", subs[name+"-pull"])
+	assert.Equal(t, "projects/"+projectID+"/subscriptions/"+name+"-push", subs[name+"-push"])
 }

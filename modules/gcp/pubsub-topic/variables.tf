@@ -70,6 +70,44 @@ variable "pull_subscriptions" {
   }
 }
 
+variable "push_subscriptions" {
+  description = <<-EOT
+    Push subscriptions to create, keyed by subscription name. Pub/Sub POSTs each message to `push_endpoint`
+    with an OIDC identity token minted for `oidc_service_account_email` — grant that service account
+    roles/run.invoker (or the endpoint's equivalent) so the receiver can stay private.
+      - `push_endpoint`              (required) HTTPS URL.
+      - `oidc_service_account_email` (required) identity Pub/Sub signs the token as.
+      - `audience`                   (default: push_endpoint) token audience; for Cloud Run, the service URL.
+      - `ack_deadline_seconds`       (default 60, max 600) — how long the endpoint may take before a redelivery.
+      - `retry_minimum_backoff` / `retry_maximum_backoff` (defaults "10s" / "600s").
+      - `no_wrapper`                 (default false) deliver the raw payload instead of the JSON push envelope.
+      - `message_retention_duration` (default "604800s") and `expiration_ttl` (default "" = never) as for pull.
+  EOT
+  type = map(object({
+    push_endpoint              = string
+    oidc_service_account_email = string
+    audience                   = optional(string)
+    ack_deadline_seconds       = optional(number, 60)
+    retry_minimum_backoff      = optional(string, "10s")
+    retry_maximum_backoff      = optional(string, "600s")
+    no_wrapper                 = optional(bool, false)
+    message_retention_duration = optional(string, "604800s")
+    expiration_ttl             = optional(string, "")
+  }))
+  nullable = false
+  default  = {}
+
+  validation {
+    condition     = alltrue([for k, v in var.push_subscriptions : startswith(v.push_endpoint, "https://")])
+    error_message = "push_endpoint must be an https:// URL."
+  }
+
+  validation {
+    condition     = alltrue([for k, v in var.push_subscriptions : v.ack_deadline_seconds >= 10 && v.ack_deadline_seconds <= 600])
+    error_message = "ack_deadline_seconds must be between 10 and 600."
+  }
+}
+
 variable "message_retention_duration" {
   description = "How long the TOPIC retains messages (so a subscription created later can seek back). Null (default) = no topic-level retention, which is free."
   type        = string

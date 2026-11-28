@@ -8,6 +8,115 @@ the `release-module` steering:
 - **MINOR** — backward-compatible additions (new optional inputs, new outputs, opt-in behaviour).
 - **PATCH** — fixes that don't change the contract (bug fixes, refactors, docs/tests).
 
+## gcp-cloud-sql-postgres-v0.4.0
+
+Private Service Connect and the Cloud SQL Data API, so an instance can be used with no VPC at all (for
+example only through the Cloud SQL remote MCP server).
+
+- **New inputs:** `psc_enabled` (default `false`), `psc_allowed_consumer_projects` (default: the instance's
+  own project), `data_api_access` (`ALLOW_DATA_API`, `DISALLOW_DATA_API`, or `null` for the platform default).
+- **`network` is now optional** (default `null`). A precondition requires `network`, `psc_enabled = true`, or
+  both. Existing callers that pass `network` are unaffected.
+- **New outputs:** `service_account_email_address`, `data_api_access`, `psc_service_attachment_link` (null
+  unless `psc_enabled`), `dns_name`.
+- Read replicas get the same PSC configuration as the primary.
+- **Provider constraint raised** to `hashicorp/google >= 8.12` (for `data_api_access`). Consumers locked to
+  7.x need `terraform init -upgrade`.
+- New example: `examples/psc`.
+
+## gcp-pubsub-topic-v0.2.0
+
+Push subscriptions, for HTTPS receivers such as a private Cloud Run service.
+
+- **New input:** `push_subscriptions`, keyed by name: `push_endpoint` and `oidc_service_account_email`
+  (required); `audience` (default: the endpoint), `ack_deadline_seconds` (default 60, 10–600),
+  `retry_minimum_backoff` / `retry_maximum_backoff` (defaults `10s` / `600s`), `no_wrapper`,
+  `message_retention_duration`, `expiration_ttl`.
+- Every push is signed with an OIDC token for `oidc_service_account_email`, so the receiver can stay private.
+  Grant that account `roles/run.invoker` (or the receiver's equivalent).
+- **`subscription_ids` now includes push subscriptions** as well as pull ones. Pull-only callers see no change.
+
+## gcp-agent-runtime-v0.1.0
+
+New module: an **Agent Runtime instance** (`reasoningEngines`) with its own Agent Identity, created as a shell
+that a deploy pipeline later fills with code (each code update is a revision).
+
+- **Inputs:** `project_id`, `region`, `display_name` (required); `description`, `labels`, `memory_bank`,
+  `invoker_members`, `invoker_role`, `force_destroy`.
+- **Outputs:** `id`, `engine_id`, `resource_name`, `region`, `query_url`, `stream_query_url`,
+  `effective_identity`, `principal`, `project_principal_set`, `trust_domain`, `invoker_members`.
+- Fields owned by the deploy pipeline (code, class methods, `deployment_spec`) are ignored, so `apply` never
+  rolls code back. Re-creating the engine mints a new principal and orphans its IAM grants.
+- Invokers are granted on this engine only, not project-wide.
+
+## gcp-agent-gateway-v0.1.0
+
+New module (**preview**, needs early-access enrollment): an **Agent Gateway** in Agent-to-Anywhere (egress)
+mode, with its IAP authorization extension and policy, Agent Registry entries, and an IAM access policy
+for the agent identities.
+
+- **Inputs:** `project_id`, `region`, `name`, `egress_principals` (required); `registry`, `endpoints`,
+  `mcp_servers`, `dry_run`, `labels`.
+- **Outputs:** `gateway`, `id`, `registry`, `registered_destinations`, `dry_run`.
+- Default deny with exact hostname matching. Start with `dry_run`, register what the logs show, then enforce.
+- Validated against the provider schema only. Run its Terratest in an enrolled project before relying on it.
+
+## gcp-cloud-run-service-v0.1.0
+
+New module: a **Cloud Run (v2) service** whose configuration Terraform owns and whose image a deploy
+pipeline owns.
+
+- **Inputs:** `project_id`, `region`, `name`, `service_account_email` (required); `bootstrap_image`, `env`,
+  `ingress`, `allow_unauthenticated`, `invoker_members`, `min_instances` (default 0), `max_instances`, `cpu`,
+  `memory`, `cpu_idle` (default `true`), `concurrency`, `timeout`, `deletion_protection`, `labels`.
+- **Outputs:** `name`, `id`, `uri`, `location`, `service_account_email`, `invoker_members`.
+- The image is in `ignore_changes`, so Terraform never rolls a release back.
+- `allow_unauthenticated` uses `invoker_iam_disabled` rather than an `allUsers` grant, which also works under
+  domain-restricted sharing. Private by default.
+
+## gcp-iam-deny-policy-v0.1.0
+
+New module: an **IAM deny policy** on a project, folder or organization.
+
+- **Inputs:** `attachment_point`, `name`, `rules` (required); `display_name`.
+- **Outputs:** `id`, `name`, `attachment_point`, `rule_count`.
+- Validates v2 permission (`<service>.googleapis.com/<resource>.<verb>`) and principal syntax. Rules accept
+  CEL `denial_condition`s.
+- Needs `roles/iam.denyAdmin` on the attachment point. Denials take minutes to propagate.
+
+## gcp-model-armor-floorsetting-v0.1.0
+
+New module: a **Model Armor floor setting** for a project, folder or organization, optionally enforced on
+Agent Platform (Gemini) calls and Google-managed MCP servers at project scope.
+
+- **Inputs:** `parent` (required); `enforce`, `ai_platform`, `google_mcp_servers` (default `INSPECT_ONLY`),
+  `prompt_injection`, `malicious_uri_filter`, `rai_filters`, `sensitive_data_basic`, `multi_language_detection`.
+- **Outputs:** `name`, `integrated_services`, `enforced`.
+- The floor setting is a singleton the API never deletes: `terraform destroy` doesn't switch it off. Apply
+  `enforce = false` first.
+
+## gcp-monitoring-v0.1.0
+
+New module: **dashboards and alert policies** for any workload. Metric types, filters and thresholds are
+inputs.
+
+- **Inputs:** `project_id` (required); `dashboards`, `threshold_alerts`, `log_match_alerts`,
+  `notification_channel_ids`, `user_labels`.
+- **Outputs:** `dashboard_ids`, `alert_policy_ids`.
+- Log-match alerts require a notification rate limit (default 5 minutes).
+
+## gcp-principal-iam-v0.1.0
+
+New module: every grant for **one principal** in one place: project roles plus roles on buckets, BigQuery
+datasets, secrets, Pub/Sub topics and service accounts.
+
+- **Inputs:** `project_id`, `member` (required); `project_roles`, `bucket_roles`, `bigquery_dataset_roles`,
+  `secret_roles`, `service_account_roles`, `pubsub_topic_roles`.
+- **Outputs:** `member`, `project_roles`, `grants`.
+- Accepts any member type, including Agent Identity `principal://` and `principalSet://` members. These are
+  passed to BigQuery dataset IAM as `iamMember:<member>`.
+- Additive only (`*_iam_member`).
+
 ## gcp-billing-budget-v0.1.0
 
 New module: a single **Cloud Billing budget** and its threshold rules. The GCP counterpart of `aws/budget`.

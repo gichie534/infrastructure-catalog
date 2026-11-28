@@ -1,6 +1,7 @@
-# Cloud SQL for PostgreSQL with a private IP on the consumer's VPC and IAM database
-# authentication. GKE pods connect over private IP and authenticate (passwordless) by
-# running under a Kubernetes SA bound via Workload Identity to a registered GSA.
+# Cloud SQL for PostgreSQL with private connectivity and IAM database authentication. The
+# instance gets a private IP on the consumer's VPC (Private Service Access), a Private Service
+# Connect service attachment, or both. GKE pods connect over private IP and authenticate
+# (passwordless) by running under a Kubernetes SA bound via Workload Identity to a registered GSA.
 #
 # This module owns only (a) the instance + database and (b) the IAM database users for
 # the supplied GSAs. The GSA lifecycle and project-level IAM grants belong to the consumer.
@@ -12,6 +13,9 @@ locals {
     for email in var.iam_service_account_emails :
     email => trimsuffix(email, ".gserviceaccount.com")
   }
+
+  # PSC connections are allowed from the instance's own project unless the caller lists others.
+  psc_allowed_consumer_projects = coalescelist(var.psc_allowed_consumer_projects, [var.project_id])
 }
 
 resource "google_sql_database_instance" "this" {
@@ -34,6 +38,10 @@ resource "google_sql_database_instance" "this" {
     disk_type             = var.disk_type
     disk_autoresize       = var.disk_autoresize
     disk_autoresize_limit = var.disk_autoresize_limit
+
+    # SQL over Google's API (instances.executeSql), used by the Cloud SQL remote MCP server. Authorization is
+    # IAM (cloudsql.instances.executeSql) plus the database user's own grants.
+    data_api_access = var.data_api_access
 
     # Automated backups + point-in-time recovery (WAL archiving). PITR is what turns "a backup
     # every night" into "restore to any second within the transaction-log retention window".
@@ -66,12 +74,24 @@ resource "google_sql_database_instance" "this" {
     }
 
     ip_configuration {
-      # Private IP on the consumer's VPC (requires Private Service Access on the network). A public
-      # endpoint is added only when enable_public_ip is true (e.g. for an external migration client),
-      # gated by the authorized_networks allowlist.
+      # Private IP on the consumer's VPC when network is set (requires Private Service Access on the
+      # network). A public endpoint is added only when enable_public_ip is true (e.g. for an external
+      # migration client), gated by the authorized_networks allowlist.
       ipv4_enabled    = var.enable_public_ip
       private_network = var.network
       ssl_mode        = var.ssl_mode
+
+      # Private Service Connect: the instance publishes a service attachment instead of peering into a VPC.
+      # Clients reach it through a PSC endpoint (an internal address + forwarding rule) in a VPC of an
+      # allowed project; the endpoint is the consumer's to create. An instance used only through Google's
+      # APIs (Data API, gcloud sql import/export) needs no endpoint at all.
+      dynamic "psc_config" {
+        for_each = var.psc_enabled ? [1] : []
+        content {
+          psc_enabled               = true
+          allowed_consumer_projects = local.psc_allowed_consumer_projects
+        }
+      }
 
       dynamic "authorized_networks" {
         for_each = { for n in var.authorized_networks : n.name => n.value }
@@ -86,6 +106,13 @@ resource "google_sql_database_instance" "this" {
     database_flags {
       name  = "cloudsql.iam_authentication"
       value = "on"
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.network != null || var.psc_enabled
+      error_message = "set network (Private Service Access), psc_enabled = true (Private Service Connect), or both."
     }
   }
 }
@@ -157,6 +184,15 @@ resource "google_sql_database_instance" "replica" {
       ipv4_enabled    = false
       private_network = var.network
       ssl_mode        = var.ssl_mode
+
+      # Same connectivity as the primary: each replica publishes its own PSC service attachment.
+      dynamic "psc_config" {
+        for_each = var.psc_enabled ? [1] : []
+        content {
+          psc_enabled               = true
+          allowed_consumer_projects = local.psc_allowed_consumer_projects
+        }
+      }
     }
 
     # Keep IAM auth available after a promotion.

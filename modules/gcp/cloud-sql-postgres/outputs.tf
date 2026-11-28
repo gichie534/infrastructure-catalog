@@ -9,7 +9,7 @@ output "instance_connection_name" {
 }
 
 output "private_ip_address" {
-  description = "The private IP address of the instance on the VPC. Pods connect to this address."
+  description = "The private IP address of the instance on the VPC (Private Service Access). Pods connect to this address. Empty when network is null."
   value       = google_sql_database_instance.this.private_ip_address
 }
 
@@ -46,4 +46,22 @@ output "replica_connection_names" {
 output "replica_private_ip_addresses" {
   description = "Map of read_replicas key to the replica's private IP address on the VPC — the read endpoint, and the write endpoint after a promotion."
   value       = { for k, r in google_sql_database_instance.replica : k => r.private_ip_address }
+}
+
+output "service_account_email_address" {
+  description = "The instance's own service account. Grant it roles/storage.objectViewer on a bucket to import SQL or CSV files from it (gcloud sql import)."
+  value       = google_sql_database_instance.this.service_account_email_address
+}
+
+output "data_api_access" {
+  description = "Whether the Cloud SQL Data API (executeSql) may reach the instance."
+  value       = google_sql_database_instance.this.settings[0].data_api_access
+}
+output "psc_service_attachment_link" {
+  description = "The instance's Private Service Connect service attachment, the target of a PSC endpoint. Null when psc_enabled is false."
+  value       = var.psc_enabled ? google_sql_database_instance.this.psc_service_attachment_link : null
+}
+output "dns_name" {
+  description = "The instance's DNS name. With PSC, point a private DNS record for it at the PSC endpoint's address."
+  value       = google_sql_database_instance.this.dns_name
 }

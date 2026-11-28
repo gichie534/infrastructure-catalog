@@ -14,6 +14,9 @@ output "publisher_members" {
 }
 
 output "subscription_ids" {
-  description = "Map of subscription name to full resource name (`projects/<project>/subscriptions/<name>`)."
-  value       = { for k, s in google_pubsub_subscription.pull : k => s.id }
+  description = "Map of subscription name to full resource name (`projects/<project>/subscriptions/<name>`), pull and push combined."
+  value = merge(
+    { for k, s in google_pubsub_subscription.pull : k => s.id },
+    { for k, s in google_pubsub_subscription.push : k => s.id },
+  )
 }

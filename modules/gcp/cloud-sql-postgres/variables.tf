@@ -27,9 +27,50 @@ variable "region" {
 }
 
 variable "network" {
-  description = "Self link or ID of the VPC network the instance gets a private IP on. Wire this to the vpc module's network_self_link output; the VPC must have Private Service Access configured."
+  description = <<-EOT
+    Self link or ID of the VPC network the instance gets a private IP on. Wire this to the vpc module's
+    network_self_link output; the VPC must have Private Service Access configured. Null when the instance uses
+    only Private Service Connect (psc_enabled). Set at least one of the two.
+  EOT
   type        = string
+  nullable    = true
+  default     = null
+}
+
+variable "psc_enabled" {
+  description = <<-EOT
+    Enable Private Service Connect. The instance publishes a service attachment (output
+    psc_service_attachment_link); clients connect through a PSC endpoint they create in a VPC of an allowed
+    project. Needs no VPC peering or reserved range, so it works without network. An instance reached only
+    through Google's APIs (Data API, gcloud sql import) needs no endpoint at all.
+  EOT
+  type        = bool
   nullable    = false
+  default     = false
+}
+
+variable "psc_allowed_consumer_projects" {
+  description = "Project IDs or numbers allowed to create PSC endpoints to the instance. Empty (default) allows only the instance's own project. Only used when psc_enabled is true."
+  type        = list(string)
+  nullable    = false
+  default     = []
+}
+
+variable "data_api_access" {
+  description = <<-EOT
+    Allow the Cloud SQL Data API (`instances.executeSql`) — which the Cloud SQL remote MCP server's
+    `execute_sql` / `execute_sql_readonly` tools use — to run SQL on the instance over Google's API, without
+    the caller needing any network path to the instance. ALLOW_DATA_API, DISALLOW_DATA_API, or null for the
+    platform default (disallowed).
+  EOT
+  type        = string
+  nullable    = true
+  default     = null
+
+  validation {
+    condition     = var.data_api_access == null || contains(["ALLOW_DATA_API", "DISALLOW_DATA_API"], var.data_api_access)
+    error_message = "data_api_access must be ALLOW_DATA_API, DISALLOW_DATA_API or null."
+  }
 }
 
 variable "database_version" {
@@ -207,7 +248,7 @@ variable "read_replicas" {
     Each replica inherits the primary's tier / disk settings unless it overrides them. Backups are
     not configurable on a replica (Cloud SQL rejects it); IAM database users replicate from the
     primary. The VPC's Private Service Access allocation is global, so no extra network setup is
-    needed for the replica's region.
+    needed for the replica's region. With psc_enabled, each replica publishes its own PSC service attachment.
   EOT
   type = map(object({
     region                = string

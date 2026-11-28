@@ -48,6 +48,9 @@ module "cloud_sql" {
 
   iam_service_account_emails = [module.workload_iam.service_account_email]
 
+  # Let the Data API (and the Cloud SQL remote MCP server) run SQL without a network path.
+  data_api_access = "ALLOW_DATA_API"
+
   # Examples/tests must be destroyable.
   deletion_protection = false
 

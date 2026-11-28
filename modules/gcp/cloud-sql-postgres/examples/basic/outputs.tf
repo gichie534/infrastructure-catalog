@@ -22,3 +22,13 @@ output "workload_service_account_email" {
   description = "Email of the workload GSA the pod impersonates."
   value       = module.workload_iam.service_account_email
 }
+
+output "data_api_access" {
+  description = "Data API setting of the instance."
+  value       = module.cloud_sql.data_api_access
+}
+
+output "service_account_email_address" {
+  description = "The instance's own service account."
+  value       = module.cloud_sql.service_account_email_address
+}
