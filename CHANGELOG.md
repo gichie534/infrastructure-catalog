@@ -8,6 +8,43 @@ the `release-module` steering:
 - **MINOR** — backward-compatible additions (new optional inputs, new outputs, opt-in behaviour).
 - **PATCH** — fixes that don't change the contract (bug fixes, refactors, docs/tests).
 
+## aws-scp-v0.1.0
+
+New module: a single **AWS Organizations Service Control Policy (SCP)** (`aws_organizations_policy`) and
+its attachments to zero or more roots, Organizational Units, or member accounts.
+
+- **Inputs:** `name`, `policy_json` (required); `description` (default `""`), `target_ids` (default `[]`),
+  `skip_destroy` (default `false`), `tags`.
+- **Outputs:** `id`, `arn`, `name`, `target_ids`.
+
+## aws-organization-account-v0.1.0
+
+New module: a single **AWS Organizations member account** (`aws_organizations_account`) inside an
+Organizational Unit or root, mirroring `gcp/project` for directory-as-hierarchy trees.
+
+- **Inputs:** `name`, `email`, `parent_id` (required); `role_name` (default
+  `OrganizationAccountAccessRole`), `iam_user_access_to_billing` (default `ALLOW`), `close_on_deletion`
+  (default `false` to prevent accidental 90-day email quarantine and account-closure quota burn), `tags`.
+- **Outputs:** `id`, `arn`, `name`, `email`, `management_access_role_arn`.
+
+## aws-organizational-unit-v0.1.0
+
+New module: a single **AWS Organizations Organizational Unit (OU)** (`aws_organizations_organizational_unit`),
+mirroring `gcp/folder` for top-level (`r-...`) and nested (`ou-...`) hierarchy nodes alike.
+
+- **Inputs:** `name`, `parent_id` (required); `tags`.
+- **Outputs:** `id`, `arn`, `name`.
+
+## aws-organization-v0.1.0
+
+New module: the root **AWS Organization** (`aws_organizations_organization`) with governance policy types
+and trusted AWS service principals.
+
+- **Inputs:** `feature_set` (default `ALL`), `aws_service_access_principals` (default `[]`),
+  `enabled_policy_types` (default `["SERVICE_CONTROL_POLICY"]`).
+- **Outputs:** `id`, `arn`, `root_id`, `root_arn`, `master_account_id`, `master_account_email`.
+- A precondition enforces `feature_set = "ALL"` whenever `enabled_policy_types` is non-empty.
+
 ## gcp-cloud-sql-postgres-v0.4.0
 
 Private Service Connect and the Cloud SQL Data API, so an instance can be used with no VPC at all (for
