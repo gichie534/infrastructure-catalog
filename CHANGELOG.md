@@ -8,6 +8,18 @@ the `release-module` steering:
 - **MINOR** — backward-compatible additions (new optional inputs, new outputs, opt-in behaviour).
 - **PATCH** — fixes that don't change the contract (bug fixes, refactors, docs/tests).
 
+## cloudflare-dns-records-v0.1.0
+
+New module: manages **Cloudflare DNS records** (`cloudflare_dns_record`, Cloudflare provider `>= 5.0`)
+inside an existing Cloudflare zone without owning `cloudflare_zone` itself.
+
+- **Inputs:** `zone_id` or `zone_name` (exactly one required via precondition), `records` (map keyed by
+  caller-chosen stable label so multiple records can share a name/type such as `NS` delegations or apex
+  `TXT` records).
+- **Outputs:** `zone_id`, `record_ids`, `record_names`.
+- Plan-time validations reject `proxied = true` on non-proxiable types or non-automatic TTLs (`ttl != 1`),
+  and require `priority` on `MX` records.
+
 ## aws-scp-v0.1.0
 
 New module: a single **AWS Organizations Service Control Policy (SCP)** (`aws_organizations_policy`) and

@@ -41,8 +41,15 @@ case "$provider" in
     tags_var="labels"
     tags_kind="Labels"
     ;;
+  cloudflare)
+    prov_local="cloudflare"
+    prov_source="cloudflare/cloudflare"
+    prov_version=">= 5.0"
+    tags_var="tags"
+    tags_kind="Tags"
+    ;;
   *)
-    echo "ERROR: unsupported provider '$provider' (expected aws or gcp)" >&2
+    echo "ERROR: unsupported provider '$provider' (expected aws, gcp, or cloudflare)" >&2
     exit 1
     ;;
 esac
