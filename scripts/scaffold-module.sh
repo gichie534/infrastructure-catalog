@@ -3,6 +3,7 @@
 #
 # Usage: scaffold-module.sh <provider>/<name> [modules-dir]
 #   e.g. scaffold-module.sh gcp/vpc modules
+#        scaffold-module.sh aws/sagemaker/model-registry modules
 #
 # Creates modules/<provider>/<name>/ with main.tf, variables.tf, outputs.tf,
 # versions.tf (correct provider in required_providers), README.md with
@@ -17,13 +18,20 @@ if [ -z "$MODULE" ]; then
   exit 1
 fi
 
-# Expect exactly <provider>/<name>.
+# Expect <provider>/<name> or <provider>/<service>/<concern>.
 provider="${MODULE%%/*}"
-name="${MODULE#*/}"
-if [ "$provider" = "$MODULE" ] || [ -z "$provider" ] || [ -z "$name" ] || [ "$name" != "${name#*/}" ]; then
-  echo "ERROR: MODULE must be '<provider>/<name>' (e.g. gcp/vpc), got '$MODULE'" >&2
+rel_path="${MODULE#*/}"
+if [ "$provider" = "$MODULE" ] || [ -z "$provider" ] || [ -z "$rel_path" ]; then
+  echo "ERROR: MODULE must be '<provider>/<name>' or '<provider>/<service>/<concern>' (e.g. aws/sagemaker/model-registry), got '$MODULE'" >&2
   exit 1
 fi
+# Disallow more than 3 segments or empty segments.
+if echo "$rel_path" | grep -Eq '(^/|/$|//)' || [ "$(printf '%s\n' "$rel_path" | awk -F/ '{print NF}')" -gt 2 ]; then
+  echo "ERROR: MODULE must be '<provider>/<name>' or '<provider>/<service>/<concern>', got '$MODULE'" >&2
+  exit 1
+fi
+name="${rel_path##*/}"
+tag_slug=$(printf '%s' "$rel_path" | tr '/' '-')
 
 # Map provider -> required_providers block details.
 case "$provider" in
@@ -54,7 +62,7 @@ case "$provider" in
     ;;
 esac
 
-dest="$MODULES_DIR/$provider/$name"
+dest="$MODULES_DIR/$provider/$rel_path"
 if [ -e "$dest" ]; then
   echo "ERROR: target directory already exists: $dest" >&2
   exit 1
@@ -116,7 +124,7 @@ EOF
 
 # --- README.md (with terraform-docs markers) -------------------------------
 cat > "$dest/README.md" <<EOF
-# $provider/$name
+# $provider/$rel_path
 
 One-line description of what this module provisions.
 
@@ -124,7 +132,7 @@ One-line description of what this module provisions.
 
 \`\`\`hcl
 module "$pkg" {
-  source = "git::https://github.com/<github-org>/infrastructure-catalog.git//modules/$provider/$name?ref=vX.Y.Z"
+  source = "git::https://github.com/<github-org>/infrastructure-catalog.git//modules/$provider/$rel_path?ref=$provider-$tag_slug-vX.Y.Z"
 
   name = "example"
 }

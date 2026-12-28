@@ -8,6 +8,111 @@ the `release-module` steering:
 - **MINOR** — backward-compatible additions (new optional inputs, new outputs, opt-in behaviour).
 - **PATCH** — fixes that don't change the contract (bug fixes, refactors, docs/tests).
 
+## aws-sagemaker-studio-domain-v0.1.0
+
+New module: an **Amazon SageMaker Studio Domain** (`aws_sagemaker_domain`), user profiles, and a scoped
+execution IAM role.
+
+- **Inputs:** `name`, `vpc_id`, `subnet_ids` (required); `auth_mode`, `app_network_access_type`,
+  `home_efs_retention_policy`, `user_profiles`, `s3_bucket_arns`, `additional_policy_arns`, `tags`.
+- **Outputs:** `domain_id`, `domain_arn`, `domain_url`, `home_efs_file_system_id`, `execution_role_arn`,
+  `user_profile_names`.
+
+## aws-sagemaker-model-registry-v0.1.0
+
+New module: a **SageMaker Model Package Group** (`aws_sagemaker_model_package_group`) paired with a
+scoped SageMaker execution IAM role supporting training, processing, pipelines, inference endpoints,
+VPC ENIs, and optional Feature Store access.
+
+- **Inputs:** `name` (required); `description`, `s3_bucket_arns`, `enable_feature_store_access`,
+  `additional_policy_arns`, `additional_inline_policies`, `tags`.
+- **Outputs:** `model_package_group_name`, `model_package_group_arn`, `execution_role_arn`,
+  `execution_role_name`.
+
+## aws-sagemaker-feature-group-v0.1.0
+
+New module: a **SageMaker Feature Store Feature Group** (`aws_sagemaker_feature_group`) with offline S3
+store (Glue catalog table) and optional low-latency online store.
+
+- **Inputs:** `name`, `role_arn`, `record_identifier_feature_name`, `event_time_feature_name`,
+  `features`, `offline_store_s3_uri` (required); `description`, `offline_store_kms_key_id`,
+  `disable_glue_table_creation`, `enable_online_store`, `tags`.
+- **Outputs:** `name`, `arn`, `offline_store_s3_uri`.
+
+## aws-s3-bucket-notifications-v0.1.0
+
+New module: **S3 bucket event notifications** (`aws_s3_bucket_notification`) routing object events to
+Lambda functions (with matching `aws_lambda_permission`) and/or EventBridge.
+
+- **Inputs:** `bucket_id`, `bucket_arn` (required); `enable_eventbridge`, `lambda_notifications`.
+- **Outputs:** `id`, `bucket_id`.
+
+## aws-lex-v2-bot-v0.1.0
+
+New module: an **Amazon Lex V2 bot** (`aws_lexv2models_bot`) with locale, intents, IAM service role,
+and optional Lambda fulfillment permission.
+
+- **Inputs:** `name`, `intents` (required); `description`, `locale_id`, `voice_id`, `voice_engine`,
+  `nlu_confidence_threshold`, `idle_session_ttl_in_seconds`, `child_directed`,
+  `fulfillment_lambda_name`, `tags`.
+- **Outputs:** `bot_id`, `bot_arn`, `bot_name`, `locale_id`, `voice_id`, `role_arn`, `intent_ids`.
+
+## aws-lambda-event-source-mapping-v0.1.0
+
+New module: a **Lambda Event Source Mapping** (`aws_lambda_event_source_mapping`) for streaming/queue
+triggers such as Kinesis Data Streams, DynamoDB Streams, or SQS.
+
+- **Inputs:** `function_name`, `event_source_arn` (required); `enabled`, `starting_position`,
+  `batch_size`, `maximum_batching_window_in_seconds`, `bisect_batch_on_function_error`,
+  `maximum_retry_attempts`, `destination_on_failure_arn`, `filter_patterns`, `tags`.
+- **Outputs:** `id`, `arn`, `state`, `function_arn`.
+
+## aws-guardduty-detector-v0.1.0
+
+New module: an **Amazon GuardDuty detector** (`aws_guardduty_detector`) with configurable finding
+publishing frequency and S3 protection data sources.
+
+- **Inputs:** `enable`, `finding_publishing_frequency`, `enable_s3_logs`, `tags`.
+- **Outputs:** `detector_id`, `arn`, `account_id`.
+
+## aws-glue-etl-v0.1.0
+
+New module: an **AWS Glue Catalog database**, optional catalog tables, an optional Glue ETL job (Python
+Shell or Spark), and a scoped Glue IAM execution role.
+
+- **Inputs:** `database_name` (required); `database_description`, `tables`, `job`, `s3_bucket_arns`,
+  `additional_inline_policies`, `tags`.
+- **Outputs:** `database_name`, `database_arn`, `table_names`, `job_name`, `job_arn`, `role_arn`.
+
+## aws-config-compliance-v0.1.0
+
+New module: an **AWS Config configuration recorder**, delivery channel, IAM role, and AWS-managed
+compliance rules (`aws_config_config_rule`).
+
+- **Inputs:** `name`, `delivery_bucket_name`, `delivery_bucket_arn` (required); `delivery_prefix`,
+  `delivery_frequency`, `record_all_supported`, `include_global_resource_types`, `resource_types`,
+  `is_enabled`, `managed_rules`, `tags`.
+- **Outputs:** `recorder_id`, `role_arn`, `rule_arns`.
+
+## aws-cloudwatch-monitoring-v0.1.0
+
+New module: **CloudWatch dashboards**, metric alarms, and log-based metric filter alarms with shared
+default alarm/OK SNS actions.
+
+- **Inputs:** `dashboards`, `metric_alarms`, `log_metric_alarms`, `default_alarm_actions`,
+  `default_ok_actions`, `tags`.
+- **Outputs:** `dashboard_arns`, `metric_alarm_arns`, `log_metric_alarm_arns`.
+
+## aws-athena-workgroup-v0.1.0
+
+New module: an **Amazon Athena workgroup** (`aws_athena_workgroup`) with S3 query result output,
+encryption, scan-byte guardrails, and optional saved named queries.
+
+- **Inputs:** `name`, `output_location` (required); `description`, `encryption_option`, `kms_key_arn`,
+  `bytes_scanned_cutoff_per_query`, `enforce_workgroup_configuration`,
+  `publish_cloudwatch_metrics_enabled`, `force_destroy`, `named_queries`, `tags`.
+- **Outputs:** `name`, `arn`, `named_query_ids`.
+
 ## cloudflare-dns-records-v0.1.0
 
 New module: manages **Cloudflare DNS records** (`cloudflare_dns_record`, Cloudflare provider `>= 5.0`)

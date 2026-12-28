@@ -48,8 +48,10 @@ tasks:
     cmds:
       - |
         set -eu
-        # tflint runs per module directory (modules/<provider>/<name>).
-        for d in $(find {{.MODULES_DIR}} -mindepth 2 -maxdepth 2 -type d | sort); do
+        # tflint runs per module directory (supports both modules/<provider>/<name>
+        # and service-grouped modules/<provider>/<service>/<concern>).
+        for d in $(find {{.MODULES_DIR}} -mindepth 2 -maxdepth 3 -type d \
+          -not -path '*/examples*' -not -path '*/test*' -not -path '*/.*' | sort); do
           [ -n "$(find "$d" -maxdepth 1 -name '*.tf' -print -quit)" ] || continue
           echo "==> tflint $d"
           ( cd "$d" && tflint --init >/dev/null 2>&1 || true; tflint )
@@ -88,14 +90,21 @@ tasks:
           rel="${user_dir#"$root_dir"/}"
           case "$rel" in
             {{.MODULES_DIR}}/*/*)
-              # modules/<provider>/<name>[/...] -> <provider>/<name>
-              module=$(printf '%s\n' "$rel" | cut -d/ -f2-3)
+              # modules/<provider>/<name>[/...] or modules/<provider>/<service>/<concern>[/...]
+              sub="${rel#{{.MODULES_DIR}}/}"
+              sub="${sub%%/examples*}"
+              sub="${sub%%/test*}"
+              module="$sub"
               ;;
           esac
         fi
 
         if [ -n "$module" ]; then
-          target="./{{.MODULES_DIR}}/$module/test/..."
+          if [ -d "{{.MODULES_DIR}}/$module/test" ]; then
+            target="./{{.MODULES_DIR}}/$module/test/..."
+          else
+            target="./{{.MODULES_DIR}}/$module/..."
+          fi
           echo "==> go test $target"
         else
           target="./..."
@@ -138,7 +147,8 @@ tasks:
           echo "WARN: terraform-docs not installed — skipping docs. Install it (brew install terraform-docs)."
           exit 0
         fi
-        for d in $(find {{.MODULES_DIR}} -mindepth 2 -maxdepth 2 -type d | sort); do
+        for d in $(find {{.MODULES_DIR}} -mindepth 2 -maxdepth 3 -type d \
+          -not -path '*/examples*' -not -path '*/test*' -not -path '*/.*' | sort); do
           [ -n "$(find "$d" -maxdepth 1 -name '*.tf' -print -quit)" ] || continue
           echo "==> terraform-docs $d"
           terraform-docs markdown table --output-file README.md --output-mode inject {{.DOCS_FLAGS}} "$d"
