@@ -9,7 +9,7 @@ custom intents, a dedicated IAM service role, and optional Lambda fulfillment in
 module "assistant_bot" {
   source = "git::https://github.com/gichie534/infrastructure-catalog.git//modules/aws/lex/v2-bot?ref=aws-lex-v2-bot-v0.1.0"
 
-  name                    = "SentilyticsAssistant"
+  name                    = "FeedbackAssistant"
   locale_id               = "en_US"
   voice_id                = "Joanna"
   fulfillment_lambda_name = module.lex_fulfillment.function_name
